@@ -56,21 +56,21 @@
         if (y >= -38 && y <= height + 38) visiblePoints.push(node);
 
         if (row === 0 && (column === 0 || column % 2 === 1 || column === columns - 1)) {
-          drawConnection({ x, y: -32 - scroll, activity: 0 }, node, seconds, seed + 61, animate);
+          drawConnection({ x, y: -32 - scroll, activity: 0 }, node, seconds, seed + 61, animate, true);
         }
         if (column === 0 && row % 3 !== 2) {
-          drawConnection({ x: -22, y, activity: 0 }, node, seconds, seed + 71, animate);
+          drawConnection({ x: -22, y, activity: 0 }, node, seconds, seed + 71, animate, true);
         }
         if (column === columns - 1 && row % 3 !== 1) {
-          drawConnection(node, { x: width + 22, y, activity: 0 }, seconds, seed + 81, animate);
+          drawConnection(node, { x: width + 22, y, activity: 0 }, seconds, seed + 81, animate, true);
         }
         // The adjoining nodes in each row form an unbroken path across the page.
         if (column > 0) {
-          drawConnection(currentRow[column - 1], node, seconds, seed, animate);
+          drawConnection(currentRow[column - 1], node, seconds, seed, animate, row % 3 === 1);
         }
         if (previousRow.length) {
-          drawConnection(previousRow[column], node, seconds, seed + 1, animate);
-          if (column > 0 && scatter(seed + 23) > 0.50) {
+          drawConnection(previousRow[column], node, seconds, seed + 1, animate, column === Math.floor(columns / 2));
+          if (column > 0 && scatter(seed + 23) > 0.72) {
             drawConnection(previousRow[column - 1], node, seconds, seed + 2, animate);
           }
         }
@@ -162,10 +162,10 @@
     ctx.translate(x, y + float);
     ctx.scale(scale, scale);
     ctx.beginPath();
-    ctx.roundRect(-15, -15, 30, 30, 4);
-    ctx.fillStyle = '#102134f5';
+    ctx.roundRect(-16, -15, 32, 30, 6);
+    ctx.fillStyle = '#102238f5';
     ctx.fill();
-    ctx.strokeStyle = '#4d86ae';
+    ctx.strokeStyle = '#5381a5';
     ctx.lineWidth = 0.9;
     ctx.stroke();
     if (exposure > 0) {
@@ -181,6 +181,8 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.stroke();
+    ctx.fillStyle = exposure > 0.4 ? device.color : '#5a8daf';
+    ctx.fillRect(10, -10, 2, 2);
     ctx.restore();
   }
 
@@ -194,11 +196,39 @@
     if (lead < 1) return [start, end];
     const bendX = horizontal ? Math.sign(dx) * lead : 0;
     const bendY = horizontal ? 0 : Math.sign(dy) * lead;
-    return [start, { x: start.x + bendX, y: start.y + bendY },
+    const corners = [start, { x: start.x + bendX, y: start.y + bendY },
       { x: end.x - bendX, y: end.y - bendY }, end];
+    const route = [start];
+    for (let i = 1; i < corners.length - 1; i++) {
+      const corner = corners[i];
+      const previous = corners[i - 1];
+      const next = corners[i + 1];
+      const incoming = Math.hypot(previous.x - corner.x, previous.y - corner.y);
+      const outgoing = Math.hypot(next.x - corner.x, next.y - corner.y);
+      const inset = Math.min(13, incoming / 3, outgoing / 3);
+      const entry = {
+        x: corner.x + (previous.x - corner.x) * inset / incoming,
+        y: corner.y + (previous.y - corner.y) * inset / incoming
+      };
+      const exit = {
+        x: corner.x + (next.x - corner.x) * inset / outgoing,
+        y: corner.y + (next.y - corner.y) * inset / outgoing
+      };
+      route.push(entry);
+      for (const t of [1 / 3, 2 / 3]) {
+        const u = 1 - t;
+        route.push({
+          x: u * u * entry.x + 2 * u * t * corner.x + t * t * exit.x,
+          y: u * u * entry.y + 2 * u * t * corner.y + t * t * exit.y
+        });
+      }
+      route.push(exit);
+    }
+    route.push(end);
+    return route;
   }
 
-  function drawConnection(start, end, seconds, seed, animate) {
+  function drawConnection(start, end, seconds, seed, animate, trunk = false) {
     if (Math.max(start.y, end.y) < -14 || Math.min(start.y, end.y) > height + 14) return;
     const elapsed = burst ? seconds - burst.time : Infinity;
     const active = animate && elapsed >= 0 && elapsed < 1.25 &&
@@ -207,12 +237,12 @@
     ctx.beginPath();
     ctx.moveTo(start.x, start.y);
     for (const { x, y } of route.slice(1)) ctx.lineTo(x, y);
-    ctx.strokeStyle = active ? '#7fdaff75' : '#658db561';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = active ? '#7fdaff75' : trunk ? '#75a9d26b' : '#648eb453';
+    ctx.lineWidth = trunk ? 1.4 : 0.85;
     ctx.lineJoin = 'round';
     ctx.stroke();
 
-    if (!animate || (!active && scatter(seed + 9) < 0.60)) return;
+    if (!animate || (!active && scatter(seed + 9) < (trunk ? 0.48 : 0.72))) return;
     const phase = scatter(seed + 11);
     const progress = active ? elapsed / 1.25 :
       (seconds * (0.18 + phase * 0.24) + phase) % 1;
