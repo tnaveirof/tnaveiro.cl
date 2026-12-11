@@ -3,6 +3,14 @@
   const toggle = document.querySelector('.motion-toggle');
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+  const devices = [
+    { color: '#a0d7ff', draw: serverIcon },
+    { color: '#86dfff', draw: routerIcon },
+    { color: '#90e7d7', draw: sensorIcon },
+    { color: '#c4caff', draw: userIcon },
+    { color: '#a7d8f5', draw: fileIcon },
+    { color: '#94dcef', draw: cloudIcon }
+  ];
 
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   let enabled = !preference.matches;
@@ -15,7 +23,8 @@
   let lastTime = 0;
 
   function scatter(seed) {
-    const hash = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b);
+    let hash = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b);
+    hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
     return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
   }
 
@@ -30,6 +39,8 @@
 
     for (let row = firstRow; row <= lastRow; row++) {
       const currentRow = [];
+      const primary = (row * 2 + 1) % columns;
+      const secondary = (primary + Math.ceil(columns / 2)) % columns;
       for (let column = 0; column < columns; column++) {
         const id = row * columns + column;
         const seed = id * 1039 + 37;
@@ -38,10 +49,16 @@
           + Math.sin(seconds * 0.83 + phase) * Math.min(23, width / 40);
         const y = spacing * (row + 0.12 + 0.72 * scatter(seed + 1)) - scroll
           + Math.cos(seconds * 0.69 + phase) * 21;
-        const node = { x, y, id, phase };
+        const devicesPerRow = columns === 3 ? 1 : 2;
+        const deviceIndex = row * devicesPerRow;
+        const slot = column === primary ? deviceIndex :
+          column === secondary && devicesPerRow === 2 ? deviceIndex + 1 : null;
+        const device = slot === null ? null : devices[slot % devices.length];
+        const node = { x, y, id, phase, device, activity: 0 };
         if (y >= -38 && y <= height + 38) visiblePoints.push(node);
 
-        if (column > 0 && scatter(seed + 17) > 0.18) {
+        // The adjoining nodes in each row form an unbroken path across the page.
+        if (column > 0) {
           drawConnection(currentRow[column - 1], node, seconds, seed, animate);
         }
         if (previousRow.length) {
@@ -64,6 +81,95 @@
     ctx.fill();
   }
 
+  function serverIcon() {
+    for (const y of [-8, -2, 4]) {
+      ctx.roundRect(-9, y, 18, 4, 1);
+      ctx.moveTo(-6, y + 2);
+      ctx.lineTo(-5, y + 2);
+    }
+  }
+
+  function routerIcon() {
+    ctx.roundRect(-9, 1, 18, 6, 2);
+    ctx.moveTo(-6, 1);
+    ctx.lineTo(-6, -6);
+    ctx.moveTo(6, 1);
+    ctx.lineTo(6, -6);
+    ctx.moveTo(-3, 4);
+    ctx.lineTo(-2, 4);
+    ctx.moveTo(1, 4);
+    ctx.lineTo(2, 4);
+  }
+
+  function sensorIcon() {
+    ctx.roundRect(-4, -4, 8, 8, 1.4);
+    for (const offset of [-2, 2]) {
+      ctx.moveTo(-7, offset);
+      ctx.lineTo(-4, offset);
+      ctx.moveTo(4, offset);
+      ctx.lineTo(7, offset);
+      ctx.moveTo(offset, -7);
+      ctx.lineTo(offset, -4);
+      ctx.moveTo(offset, 4);
+      ctx.lineTo(offset, 7);
+    }
+  }
+
+  function userIcon() {
+    ctx.moveTo(3.4, -4.7);
+    ctx.arc(0, -4.7, 3.4, 0, Math.PI * 2);
+    ctx.moveTo(-7, 8);
+    ctx.bezierCurveTo(-7, 0, 7, 0, 7, 8);
+    ctx.lineTo(-7, 8);
+  }
+
+  function fileIcon() {
+    ctx.moveTo(-6, -9);
+    ctx.lineTo(2, -9);
+    ctx.lineTo(7, -4);
+    ctx.lineTo(7, 9);
+    ctx.lineTo(-6, 9);
+    ctx.closePath();
+    ctx.moveTo(2, -9);
+    ctx.lineTo(2, -4);
+    ctx.lineTo(7, -4);
+    ctx.moveTo(-3, 1);
+    ctx.lineTo(4, 1);
+    ctx.moveTo(-3, 5);
+    ctx.lineTo(4, 5);
+  }
+
+  function cloudIcon() {
+    ctx.moveTo(-6, 6);
+    ctx.bezierCurveTo(-12, 6, -12, -1, -6, -2);
+    ctx.bezierCurveTo(-6, -9, 5, -10, 6, -3);
+    ctx.bezierCurveTo(12, -3, 12, 6, 6, 6);
+    ctx.closePath();
+  }
+
+  function drawDevice(node, exposure) {
+    const { x, y, device } = node;
+    const scale = width <= 660 ? 0.85 : 1.15;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.beginPath();
+    ctx.roundRect(-15, -15, 30, 30, 7);
+    ctx.fillStyle = '#102740f2';
+    ctx.fill();
+    ctx.strokeStyle = exposure > 0.55 ? device.color : '#4d86ae';
+    ctx.lineWidth = exposure > 0.55 ? 1.4 : 0.9;
+    ctx.stroke();
+    ctx.beginPath();
+    device.draw();
+    ctx.strokeStyle = device.color;
+    ctx.lineWidth = 1.25;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawConnection(start, end, seconds, seed, animate) {
     if (Math.max(start.y, end.y) < -14 || Math.min(start.y, end.y) > height + 14) return;
     const elapsed = burst ? seconds - burst.time : Infinity;
@@ -80,10 +186,20 @@
     const phase = scatter(seed + 11);
     const progress = active ? elapsed / 1.25 :
       (seconds * (0.25 + phase * 0.36) + phase) % 1;
-    const travel = active && burst.node === end.id ? 1 - progress : progress;
+    const reverse = active ? burst.node === end.id : phase > 0.6;
+    const travel = reverse ? 1 - progress : progress;
     const x = start.x + (end.x - start.x) * travel;
     const y = start.y + (end.y - start.y) * travel;
     if (y < -14 || y > height + 14) return;
+    const receiver = reverse ? start : end;
+    receiver.activity = Math.max(receiver.activity, Math.max(0, (progress - 0.82) / 0.18));
+    const tail = Math.min(1, Math.max(0, travel + (reverse ? 0.07 : -0.07)));
+    ctx.beginPath();
+    ctx.moveTo(start.x + (end.x - start.x) * tail, start.y + (end.y - start.y) * tail);
+    ctx.lineTo(x, y);
+    ctx.strokeStyle = active ? '#8ee2ffe6' : '#6dd1ffb2';
+    ctx.lineWidth = active ? 2.8 : 1.8;
+    ctx.stroke();
     glow(x, y, active ? 12 : 8, '#4ebeff38');
     glow(x, y, active ? 3 : 2, '#b2ecff');
   }
@@ -103,16 +219,22 @@
     }
 
     points = network(seconds, animate);
-    for (const { x, y, id, phase } of points) {
+    for (const node of points) {
+      const { x, y, id, phase, device, activity } = node;
       const distance = pointer ? Math.hypot(pointer.x - x, pointer.y - y) : Infinity;
       const highlight = animate ? Math.max(0, 1 - distance / 165) : 0;
+      const exposure = Math.max(highlight, activity);
       const pulse = 1 + 0.30 * Math.sin(seconds * 2.7 + phase);
-      const radius = (10 + id % 3 * 3 + highlight * 20) * pulse;
+      const radius = (10 + id % 3 * 3 + exposure * 18) * pulse;
       const halo = ctx.createRadialGradient(x, y, 0, x, y, radius * 2.4);
-      halo.addColorStop(0, highlight > 0.45 ? '#74deff8a' : '#4ea7ff68');
+      halo.addColorStop(0, exposure > 0.45 ? '#74deff8a' : '#4ea7ff68');
       halo.addColorStop(1, '#4ea7ff00');
       glow(x, y, radius * 2.4, halo);
-      glow(x, y, 3.3 + highlight * 2, '#89dfff');
+      if (device) {
+        drawDevice(node, exposure);
+      } else {
+        glow(x, y, 3.3 + exposure * 2, '#89dfff');
+      }
     }
   }
 
