@@ -157,9 +157,15 @@
     ctx.roundRect(-15, -15, 30, 30, 7);
     ctx.fillStyle = '#102740f2';
     ctx.fill();
-    ctx.strokeStyle = exposure > 0.55 ? device.color : '#4d86ae';
-    ctx.lineWidth = exposure > 0.55 ? 1.4 : 0.9;
+    ctx.strokeStyle = '#4d86ae';
+    ctx.lineWidth = 0.9;
     ctx.stroke();
+    if (exposure > 0) {
+      ctx.globalAlpha = exposure * 0.45;
+      ctx.strokeStyle = device.color;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     ctx.beginPath();
     device.draw();
     ctx.strokeStyle = device.color;
@@ -178,30 +184,34 @@
     ctx.beginPath();
     ctx.moveTo(start.x, start.y);
     ctx.lineTo(end.x, end.y);
-    ctx.strokeStyle = active ? '#7fdaffdb' : '#5aa8ed72';
+    ctx.strokeStyle = active ? '#7fdaff75' : '#5aa8ed53';
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    if (!animate || (!active && scatter(seed + 9) < 0.45)) return;
+    if (!animate || (!active && scatter(seed + 9) < 0.60)) return;
     const phase = scatter(seed + 11);
     const progress = active ? elapsed / 1.25 :
-      (seconds * (0.25 + phase * 0.36) + phase) % 1;
+      (seconds * (0.18 + phase * 0.24) + phase) % 1;
     const reverse = active ? burst.node === end.id : phase > 0.6;
     const travel = reverse ? 1 - progress : progress;
     const x = start.x + (end.x - start.x) * travel;
     const y = start.y + (end.y - start.y) * travel;
     if (y < -14 || y > height + 14) return;
     const receiver = reverse ? start : end;
-    receiver.activity = Math.max(receiver.activity, Math.max(0, (progress - 0.82) / 0.18));
-    const tail = Math.min(1, Math.max(0, travel + (reverse ? 0.07 : -0.07)));
+    const arrival = Math.max(0, 1 - Math.abs(progress - 0.92) / 0.08);
+    receiver.activity = Math.max(receiver.activity, arrival * 0.65);
+    const tail = Math.min(1, Math.max(0, travel + (reverse ? 0.045 : -0.045)));
+    ctx.save();
+    ctx.globalAlpha = 0.20 + 0.8 * Math.sin(Math.PI * progress);
     ctx.beginPath();
     ctx.moveTo(start.x + (end.x - start.x) * tail, start.y + (end.y - start.y) * tail);
     ctx.lineTo(x, y);
-    ctx.strokeStyle = active ? '#8ee2ffe6' : '#6dd1ffb2';
-    ctx.lineWidth = active ? 2.8 : 1.8;
+    ctx.strokeStyle = active ? '#8ee2ffab' : '#6dd1ff83';
+    ctx.lineWidth = active ? 1.65 : 1.2;
     ctx.stroke();
-    glow(x, y, active ? 12 : 8, '#4ebeff38');
-    glow(x, y, active ? 3 : 2, '#b2ecff');
+    glow(x, y, active ? 6 : 4, '#4ebeff20');
+    glow(x, y, active ? 2 : 1.5, '#a0dafdbd');
+    ctx.restore();
   }
 
   function draw(time, animate) {
@@ -210,10 +220,10 @@
 
     const seconds = time / 1000;
     if (animate && pointer) {
-      const radius = Math.min(width * 0.38, 290);
+      const radius = Math.min(width * 0.28, 210);
       const halo = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, radius);
-      halo.addColorStop(0, '#429bff30');
-      halo.addColorStop(0.45, '#368efa14');
+      halo.addColorStop(0, '#429bff20');
+      halo.addColorStop(0.45, '#368efa0e');
       halo.addColorStop(1, '#368efa00');
       glow(pointer.x, pointer.y, radius, halo);
     }
@@ -222,18 +232,19 @@
     for (const node of points) {
       const { x, y, id, phase, device, activity } = node;
       const distance = pointer ? Math.hypot(pointer.x - x, pointer.y - y) : Infinity;
-      const highlight = animate ? Math.max(0, 1 - distance / 165) : 0;
+      const highlight = animate ? Math.max(0, 1 - distance / 125) * 0.7 : 0;
       const exposure = Math.max(highlight, activity);
-      const pulse = 1 + 0.30 * Math.sin(seconds * 2.7 + phase);
-      const radius = (10 + id % 3 * 3 + exposure * 18) * pulse;
-      const halo = ctx.createRadialGradient(x, y, 0, x, y, radius * 2.4);
-      halo.addColorStop(0, exposure > 0.45 ? '#74deff8a' : '#4ea7ff68');
+      const pulse = 1 + 0.14 * Math.sin(seconds * 1.9 + phase);
+      const radius = (15 + id % 3 * 2 + exposure * 11) * pulse;
+      const halo = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      const opacity = Math.round(28 + exposure * 33).toString(16).padStart(2, '0');
+      halo.addColorStop(0, '#63bbff' + opacity);
       halo.addColorStop(1, '#4ea7ff00');
-      glow(x, y, radius * 2.4, halo);
+      glow(x, y, radius, halo);
       if (device) {
         drawDevice(node, exposure);
       } else {
-        glow(x, y, 3.3 + exposure * 2, '#89dfff');
+        glow(x, y, 2.4 + exposure * 0.8, '#83cdf4c7');
       }
     }
   }
