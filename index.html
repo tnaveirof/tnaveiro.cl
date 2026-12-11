@@ -7,8 +7,8 @@
   <title>Naveiro | Ingeniería y soluciones TI</title>
   <link rel="canonical" href="https://naveiro.cl/">
   <link rel="icon" href="favicon.png">
-  <link rel="stylesheet" href="industrial.css?v=3">
-  <script src="industrial.js?v=3" defer></script>
+  <link rel="stylesheet" href="industrial.css?v=4">
+  <script src="industrial.js?v=4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#inicio">Saltar al contenido</a>
@@ -19,13 +19,16 @@
         <a href="#servicios">Servicios</a>
         <a href="#enfoque">Enfoque</a>
         <a class="nav-contact" href="#contacto">Contacto</a>
-        <button class="motion-control" aria-label="Pausar animación del diagrama" aria-controls="red-oficina" hidden>
+        <button class="motion-control" aria-label="Pausar animación de la red" aria-controls="red-oficina cableado" hidden>
           <span class="motion-icon" aria-hidden="true"></span>
         </button>
       </nav>
     </div>
   </header>
   <main id="inicio" tabindex="-1">
+    <div class="site-wiring" id="cableado" aria-hidden="true">
+      <span class="cable-signal"></span><span class="cable-signal"></span><span class="cable-signal"></span>
+    </div>
     <section class="hero" aria-labelledby="titulo">
       <div class="wrap hero-frame">
         <div class="hero-copy">
@@ -39,11 +42,14 @@
             <h2 id="titulo-red">De la oficina a la nube</h2>
             <p>Ejemplo de una oficina conectada</p>
           </div>
-          <ul class="diagram" id="red-oficina" role="list">
-            <li><div><h3>Acceso remoto</h3><p>Acceso seguro desde fuera de la oficina.</p></div><span class="patch-ports" aria-hidden="true"></span></li>
-            <li><div><h3>Red de oficina</h3><p>Equipos y sistemas locales conectados.</p></div><span class="patch-ports" aria-hidden="true"></span></li>
-            <li><div><h3>Respaldo en la nube</h3><p>Copias listas para recuperar información.</p></div><span class="patch-ports" aria-hidden="true"></span></li>
-          </ul>
+          <div class="diagram-frame">
+            <ul class="diagram" id="red-oficina" role="list">
+              <li><div><h3>Acceso remoto</h3><p>Acceso seguro desde fuera de la oficina.</p></div><span class="patch-ports" aria-hidden="true"></span></li>
+              <li><div><h3>Red de oficina</h3><p>Equipos y sistemas locales conectados.</p></div><span class="patch-ports" aria-hidden="true"></span></li>
+              <li><div><h3>Respaldo en la nube</h3><p>Copias listas para recuperar información.</p></div><span class="patch-ports" aria-hidden="true"></span></li>
+            </ul>
+            <span class="section-wire rack-wire" aria-hidden="true"></span>
+          </div>
         </section>
       </div>
     </section>
@@ -52,7 +58,9 @@
         <h2 id="titulo-servicios">Servicios tecnológicos</h2>
         <p>Desde la infraestructura de tu oficina hasta las plataformas con las que atiendes a tus clientes.</p>
       </div>
-      <div class="services">
+      <div class="service-panel">
+        <span class="section-wire" aria-hidden="true"></span>
+        <div class="services">
         <article>
           <h3>Infraestructura y servidores</h3>
           <p>Diseño, implementación, administración y monitoreo de infraestructura TI.</p>
@@ -77,6 +85,7 @@
           <h3>Plataformas web e integraciones</h3>
           <p>Diseño, implementación y administración de sitios web y tiendas en línea, con integración a las herramientas que tu negocio ya usa.</p>
         </article>
+        </div>
       </div>
     </section>
     <section class="wrap section approach" id="enfoque" aria-labelledby="titulo-enfoque">
@@ -84,14 +93,18 @@
         <h2 id="titulo-enfoque">Ingeniería para tu operación</h2>
         <p>Naveiro diseña e implementa soluciones tecnológicas para empresas en Chile. El enfoque parte de cómo opera cada negocio y combina infraestructura, redes y automatización para resolver sus necesidades.</p>
       </div>
-      <ol class="workflow">
-        <li><h3>Entender tus necesidades</h3><p>Revisamos tu operación y definimos las prioridades.</p></li>
-        <li><h3>Diseñar una solución</h3><p>Definimos el alcance y las herramientas que necesita el proyecto.</p></li>
-        <li><h3>Implementar y acompañar</h3><p>Ponemos en marcha la solución y damos soporte durante la operación.</p></li>
-      </ol>
+      <div class="workflow-module">
+        <span class="section-wire" aria-hidden="true"></span>
+        <ol class="workflow">
+          <li><h3>Entender tus necesidades</h3><p>Revisamos tu operación y definimos las prioridades.</p></li>
+          <li><h3>Diseñar una solución</h3><p>Definimos el alcance y las herramientas que necesita el proyecto.</p></li>
+          <li><h3>Implementar y acompañar</h3><p>Ponemos en marcha la solución y damos soporte durante la operación.</p></li>
+        </ol>
+      </div>
     </section>
     <section class="platforms" aria-labelledby="titulo-tecnologias">
       <div class="wrap platform-row">
+        <span class="section-wire" aria-hidden="true"></span>
         <h2 id="titulo-tecnologias">Tecnologías</h2>
         <ul role="list">
           <li>Amazon Web Services</li>
@@ -102,11 +115,14 @@
       </div>
     </section>
     <section class="wrap section contact" id="contacto" aria-labelledby="titulo-contacto">
-      <div>
-        <h2 id="titulo-contacto">Hablemos de tu proyecto</h2>
-        <p>Cuéntanos qué necesitas y exploremos una solución para tu negocio.</p>
+      <div class="contact-panel">
+        <span class="section-wire" aria-hidden="true"></span>
+        <div>
+          <h2 id="titulo-contacto">Hablemos de tu proyecto</h2>
+          <p>Cuéntanos qué necesitas y exploremos una solución para tu negocio.</p>
+        </div>
+        <a class="button" href="https://wa.me/56987837089" target="_blank" rel="noopener noreferrer">Escríbenos por WhatsApp <span aria-hidden="true">↗</span></a>
       </div>
-      <a class="button" href="https://wa.me/56987837089" target="_blank" rel="noopener noreferrer">Escríbenos por WhatsApp <span aria-hidden="true">↗</span></a>
     </section>
   </main>
   <footer class="footer">

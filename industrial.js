@@ -1,14 +1,14 @@
 (() => {
   const control = document.querySelector('.motion-control');
   const diagram = document.getElementById('red-oficina');
+  const wiring = document.getElementById('cableado');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   function setPlaying(playing) {
-    diagram.dataset.playing = String(playing);
-    control.dataset.playing = String(playing);
+    for (const element of [diagram, wiring, control]) element.dataset.playing = String(playing);
     control.setAttribute('aria-label', playing
-      ? 'Pausar animación del diagrama'
-      : 'Activar animación del diagrama');
+      ? 'Pausar animación de la red'
+      : 'Activar animación de la red');
   }
 
   control.addEventListener('click', () => setPlaying(diagram.dataset.playing !== 'true'));
