@@ -88,16 +88,20 @@
   }
 
   function resize() {
-    ({ width, height } = hero.getBoundingClientRect());
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    if (!width || !height) return;
     const scale = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
+    const pixelWidth = Math.round(width * scale);
+    const pixelHeight = Math.round(height * scale);
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const narrow = width <= 800;
-    const left = narrow ? width * 0.03 : width * 0.45;
-    const top = narrow ? height - 223 : height * 0.09;
-    const graphWidth = width - left - width * 0.03;
-    const graphHeight = narrow ? 199 : height * 0.82;
+    const graphWidth = Math.min(width * (narrow ? 0.94 : 0.51), 790);
+    const graphHeight = Math.min(height * 0.82, narrow ? 199 : 510);
+    const left = narrow ? (width - graphWidth) / 2 : width - graphWidth - Math.max(26, width * 0.035);
+    const top = narrow ? Math.max(0, height - graphHeight - 24) : (height - graphHeight) / 2;
     points = nodes.map(([x, y]) => [left + x * graphWidth, top + y * graphHeight]);
     draw(0, false);
   }
@@ -129,7 +133,7 @@
     burst = { node: nearest.node, time: performance.now() / 1000 };
   });
   document.addEventListener('visibilitychange', sync);
-  new ResizeObserver(resize).observe(hero);
+  new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     sync();
