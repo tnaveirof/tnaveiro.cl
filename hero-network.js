@@ -4,15 +4,6 @@
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const nodes = [
-    [0.10, 0.37], [0.33, 0.14], [0.39, 0.52],
-    [0.57, 0.28], [0.62, 0.73], [0.81, 0.50],
-    [0.91, 0.16], [0.88, 0.88], [0.24, 0.82]
-  ];
-  const edges = [
-    [0, 1], [0, 2], [0, 8], [1, 3], [2, 3], [2, 4], [2, 8],
-    [3, 5], [3, 6], [4, 5], [4, 7], [4, 8], [5, 6], [5, 7]
-  ];
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   let enabled = !preference.matches;
   let width = 0;
@@ -21,6 +12,50 @@
   let pointer = null;
   let burst = null;
   let frame = 0;
+  let lastTime = 0;
+
+  function scatter(seed) {
+    const hash = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b);
+    return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function network(seconds, animate) {
+    const columns = width <= 660 ? 3 : width <= 1120 ? 5 : 7;
+    const spacing = width <= 660 ? 176 : 228;
+    const scroll = Math.max(0, window.scrollY);
+    const firstRow = Math.max(0, Math.floor(scroll / spacing) - 1);
+    const lastRow = Math.ceil((scroll + height) / spacing) + 1;
+    const visiblePoints = [];
+    let previousRow = [];
+
+    for (let row = firstRow; row <= lastRow; row++) {
+      const currentRow = [];
+      for (let column = 0; column < columns; column++) {
+        const id = row * columns + column;
+        const seed = id * 1039 + 37;
+        const phase = scatter(seed + 3) * Math.PI * 2;
+        const x = width * (column + 0.18 + 0.64 * scatter(seed)) / columns
+          + Math.sin(seconds * 0.83 + phase) * Math.min(23, width / 40);
+        const y = spacing * (row + 0.12 + 0.72 * scatter(seed + 1)) - scroll
+          + Math.cos(seconds * 0.69 + phase) * 21;
+        const node = { x, y, id, phase };
+        if (y >= -38 && y <= height + 38) visiblePoints.push(node);
+
+        if (column > 0 && scatter(seed + 17) > 0.18) {
+          drawConnection(currentRow[column - 1], node, seconds, seed, animate);
+        }
+        if (previousRow.length) {
+          drawConnection(previousRow[column], node, seconds, seed + 1, animate);
+          if (column > 0 && scatter(seed + 23) > 0.50) {
+            drawConnection(previousRow[column - 1], node, seconds, seed + 2, animate);
+          }
+        }
+        currentRow.push(node);
+      }
+      previousRow = currentRow;
+    }
+    return visiblePoints;
+  }
 
   function glow(x, y, radius, color) {
     ctx.beginPath();
@@ -29,9 +64,33 @@
     ctx.fill();
   }
 
+  function drawConnection(start, end, seconds, seed, animate) {
+    if (Math.max(start.y, end.y) < -14 || Math.min(start.y, end.y) > height + 14) return;
+    const elapsed = burst ? seconds - burst.time : Infinity;
+    const active = animate && elapsed >= 0 && elapsed < 1.25 &&
+      (burst.node === start.id || burst.node === end.id);
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.strokeStyle = active ? '#7fdaffdb' : '#5aa8ed72';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    if (!animate || (!active && scatter(seed + 9) < 0.45)) return;
+    const phase = scatter(seed + 11);
+    const progress = active ? elapsed / 1.25 :
+      (seconds * (0.25 + phase * 0.36) + phase) % 1;
+    const travel = active && burst.node === end.id ? 1 - progress : progress;
+    const x = start.x + (end.x - start.x) * travel;
+    const y = start.y + (end.y - start.y) * travel;
+    if (y < -14 || y > height + 14) return;
+    glow(x, y, active ? 12 : 8, '#4ebeff38');
+    glow(x, y, active ? 3 : 2, '#b2ecff');
+  }
+
   function draw(time, animate) {
     ctx.clearRect(0, 0, width, height);
-    if (!points.length) return;
+    if (!width || !height) return;
 
     const seconds = time / 1000;
     if (animate && pointer) {
@@ -43,33 +102,12 @@
       glow(pointer.x, pointer.y, radius, halo);
     }
 
-    ctx.lineWidth = 1;
-    for (const [index, [start, end]] of edges.entries()) {
-      const [x, y] = points[start];
-      const [x2, y2] = points[end];
-      const active = animate && burst && seconds - burst.time < 1.3 &&
-        (burst.node === start || burst.node === end);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x2, y2);
-      ctx.strokeStyle = active ? '#69cbffb3' : '#4e91cd54';
-      ctx.stroke();
-
-      if (animate && (index % 2 === 0 || active)) {
-        const progress = (seconds * (active ? 0.8 : 0.30) + index * 0.29) % 1;
-        const travel = active && burst.node === end ? 1 - progress : progress;
-        const px = x + (x2 - x) * travel;
-        const py = y + (y2 - y) * travel;
-        glow(px, py, 7, '#4ebeff24');
-        glow(px, py, 2.3, '#b2ecff');
-      }
-    }
-
-    for (const [index, [x, y]] of points.entries()) {
+    points = network(seconds, animate);
+    for (const { x, y, id, phase } of points) {
       const distance = pointer ? Math.hypot(pointer.x - x, pointer.y - y) : Infinity;
       const highlight = animate ? Math.max(0, 1 - distance / 165) : 0;
-      const pulse = animate ? 1 + 0.23 * Math.sin(seconds * 2.7 + index) : 1;
-      const radius = (10 + index % 3 * 3 + highlight * 20) * pulse;
+      const pulse = 1 + 0.30 * Math.sin(seconds * 2.7 + phase);
+      const radius = (10 + id % 3 * 3 + highlight * 20) * pulse;
       const halo = ctx.createRadialGradient(x, y, 0, x, y, radius * 2.4);
       halo.addColorStop(0, highlight > 0.45 ? '#74deff8a' : '#4ea7ff68');
       halo.addColorStop(1, '#4ea7ff00');
@@ -79,6 +117,7 @@
   }
 
   function tick(time) {
+    lastTime = time;
     draw(time, true);
     frame = requestAnimationFrame(tick);
   }
@@ -91,7 +130,7 @@
     }
     cancelAnimationFrame(frame);
     frame = 0;
-    draw(0, false);
+    draw(lastTime, false);
   }
 
   function resize() {
@@ -104,12 +143,7 @@
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    const graphWidth = width * 0.92;
-    const graphHeight = height * 0.9;
-    const left = (width - graphWidth) / 2;
-    const top = (height - graphHeight) / 2;
-    points = nodes.map(([x, y]) => [left + x * graphWidth, top + y * graphHeight]);
-    draw(0, false);
+    draw(lastTime, enabled);
   }
 
   toggle.addEventListener('click', () => {
@@ -129,11 +163,14 @@
     if (!event.relatedTarget) pointer = null;
   });
   window.addEventListener('blur', () => { pointer = null; });
+  window.addEventListener('scroll', () => {
+    if (!frame) draw(lastTime, false);
+  }, { passive: true });
   document.addEventListener('pointerdown', event => {
     if (!enabled || event.target.closest('a, button') || !points.length) return;
-    const nearest = points.reduce((best, [x, y], index) => {
+    const nearest = points.reduce((best, { x, y, id }) => {
       const distance = Math.hypot(event.clientX - x, event.clientY - y);
-      return distance < best.distance ? { node: index, distance } : best;
+      return distance < best.distance ? { node: id, distance } : best;
     }, { node: 0, distance: Infinity });
     burst = { node: nearest.node, time: performance.now() / 1000 };
   });
