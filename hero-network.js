@@ -1,7 +1,6 @@
 (() => {
-  const hero = document.querySelector('.network-hero');
-  const canvas = hero.querySelector('canvas');
-  const toggle = hero.querySelector('button');
+  const canvas = document.querySelector('.network-canvas');
+  const toggle = document.querySelector('.motion-toggle');
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
@@ -16,7 +15,6 @@
   ];
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   let enabled = !preference.matches;
-  let visible = true;
   let width = 0;
   let height = 0;
   let points = [];
@@ -36,6 +34,15 @@
     if (!points.length) return;
 
     const seconds = time / 1000;
+    if (animate && pointer) {
+      const radius = Math.min(width * 0.38, 290);
+      const halo = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, radius);
+      halo.addColorStop(0, '#429bff30');
+      halo.addColorStop(0.45, '#368efa14');
+      halo.addColorStop(1, '#368efa00');
+      glow(pointer.x, pointer.y, radius, halo);
+    }
+
     ctx.lineWidth = 1;
     for (const [index, [start, end]] of edges.entries()) {
       const [x, y] = points[start];
@@ -45,7 +52,7 @@
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.lineTo(x2, y2);
-      ctx.strokeStyle = active ? '#69cbffb3' : '#4e91cd74';
+      ctx.strokeStyle = active ? '#69cbffb3' : '#4e91cd54';
       ctx.stroke();
 
       if (animate && (index % 2 === 0 || active)) {
@@ -78,7 +85,7 @@
 
   function sync() {
     toggle.textContent = enabled ? 'Pausar animación' : 'Activar animación';
-    if (enabled && visible && !document.hidden) {
+    if (enabled && !document.hidden) {
       if (!frame) frame = requestAnimationFrame(tick);
       return;
     }
@@ -97,18 +104,12 @@
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    const narrow = width <= 800;
-    const graphWidth = Math.min(width * (narrow ? 0.94 : 0.51), 790);
-    const graphHeight = Math.min(height * 0.82, narrow ? 199 : 510);
-    const left = narrow ? (width - graphWidth) / 2 : width - graphWidth - Math.max(26, width * 0.035);
-    const top = narrow ? Math.max(0, height - graphHeight - 24) : (height - graphHeight) / 2;
+    const graphWidth = width * 0.92;
+    const graphHeight = height * 0.9;
+    const left = (width - graphWidth) / 2;
+    const top = (height - graphHeight) / 2;
     points = nodes.map(([x, y]) => [left + x * graphWidth, top + y * graphHeight]);
     draw(0, false);
-  }
-
-  function locate(event) {
-    const box = hero.getBoundingClientRect();
-    return { x: event.clientX - box.left, y: event.clientY - box.top };
   }
 
   toggle.addEventListener('click', () => {
@@ -121,23 +122,23 @@
     burst = null;
     sync();
   });
-  hero.addEventListener('pointermove', event => { pointer = locate(event); });
-  hero.addEventListener('pointerleave', () => { pointer = null; });
-  hero.addEventListener('pointerdown', event => {
+  document.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'touch') pointer = { x: event.clientX, y: event.clientY };
+  }, { passive: true });
+  document.addEventListener('pointerout', event => {
+    if (!event.relatedTarget) pointer = null;
+  });
+  window.addEventListener('blur', () => { pointer = null; });
+  document.addEventListener('pointerdown', event => {
     if (!enabled || event.target.closest('a, button') || !points.length) return;
-    const tap = locate(event);
     const nearest = points.reduce((best, [x, y], index) => {
-      const distance = Math.hypot(tap.x - x, tap.y - y);
+      const distance = Math.hypot(event.clientX - x, event.clientY - y);
       return distance < best.distance ? { node: index, distance } : best;
     }, { node: 0, distance: Infinity });
     burst = { node: nearest.node, time: performance.now() / 1000 };
   });
   document.addEventListener('visibilitychange', sync);
   new ResizeObserver(resize).observe(canvas);
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    sync();
-  }).observe(hero);
   toggle.hidden = false;
   resize();
   sync();
