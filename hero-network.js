@@ -45,18 +45,25 @@
         const id = row * columns + column;
         const seed = id * 1039 + 37;
         const phase = scatter(seed + 3) * Math.PI * 2;
-        const x = width * (column + 0.18 + 0.64 * scatter(seed)) / columns
-          + Math.sin(seconds * 0.83 + phase) * Math.min(23, width / 40);
-        const y = spacing * (row + 0.12 + 0.72 * scatter(seed + 1)) - scroll
-          + Math.cos(seconds * 0.69 + phase) * 21;
         const devicesPerRow = columns === 3 ? 1 : 2;
         const deviceIndex = row * devicesPerRow;
         const slot = column === primary ? deviceIndex :
           column === secondary && devicesPerRow === 2 ? deviceIndex + 1 : null;
         const device = slot === null ? null : devices[slot % devices.length];
+        const x = width * (column + 0.24 + 0.52 * scatter(seed)) / columns;
+        const y = spacing * (row + 0.23 + 0.54 * scatter(seed + 1)) - scroll;
         const node = { x, y, id, phase, device, activity: 0 };
         if (y >= -38 && y <= height + 38) visiblePoints.push(node);
 
+        if (row === 0 && (column === 0 || column % 2 === 1 || column === columns - 1)) {
+          drawConnection({ x, y: -32 - scroll, activity: 0 }, node, seconds, seed + 61, animate);
+        }
+        if (column === 0 && row % 3 !== 2) {
+          drawConnection({ x: -22, y, activity: 0 }, node, seconds, seed + 71, animate);
+        }
+        if (column === columns - 1 && row % 3 !== 1) {
+          drawConnection(node, { x: width + 22, y, activity: 0 }, seconds, seed + 81, animate);
+        }
         // The adjoining nodes in each row form an unbroken path across the page.
         if (column > 0) {
           drawConnection(currentRow[column - 1], node, seconds, seed, animate);
@@ -147,15 +154,16 @@
     ctx.closePath();
   }
 
-  function drawDevice(node, exposure) {
+  function drawDevice(node, exposure, seconds) {
     const { x, y, device } = node;
     const scale = width <= 660 ? 0.85 : 1.15;
+    const float = Math.sin(seconds * 0.72 + node.phase) * 3;
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x, y + float);
     ctx.scale(scale, scale);
     ctx.beginPath();
-    ctx.roundRect(-15, -15, 30, 30, 7);
-    ctx.fillStyle = '#102740f2';
+    ctx.roundRect(-15, -15, 30, 30, 4);
+    ctx.fillStyle = '#102134f5';
     ctx.fill();
     ctx.strokeStyle = '#4d86ae';
     ctx.lineWidth = 0.9;
@@ -176,16 +184,32 @@
     ctx.restore();
   }
 
+  function cableRoute(start, end) {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const horizontal = Math.abs(dx) > Math.abs(dy);
+    const diagonal = Math.min(Math.abs(dx), Math.abs(dy));
+    if (diagonal < 1) return [start, end];
+    const lead = (Math.max(Math.abs(dx), Math.abs(dy)) - diagonal) / 2;
+    if (lead < 1) return [start, end];
+    const bendX = horizontal ? Math.sign(dx) * lead : 0;
+    const bendY = horizontal ? 0 : Math.sign(dy) * lead;
+    return [start, { x: start.x + bendX, y: start.y + bendY },
+      { x: end.x - bendX, y: end.y - bendY }, end];
+  }
+
   function drawConnection(start, end, seconds, seed, animate) {
     if (Math.max(start.y, end.y) < -14 || Math.min(start.y, end.y) > height + 14) return;
     const elapsed = burst ? seconds - burst.time : Infinity;
     const active = animate && elapsed >= 0 && elapsed < 1.25 &&
       (burst.node === start.id || burst.node === end.id);
+    const route = cableRoute(start, end);
     ctx.beginPath();
     ctx.moveTo(start.x, start.y);
-    ctx.lineTo(end.x, end.y);
-    ctx.strokeStyle = active ? '#7fdaff75' : '#5aa8ed53';
+    for (const { x, y } of route.slice(1)) ctx.lineTo(x, y);
+    ctx.strokeStyle = active ? '#7fdaff75' : '#658db561';
     ctx.lineWidth = 1;
+    ctx.lineJoin = 'round';
     ctx.stroke();
 
     if (!animate || (!active && scatter(seed + 9) < 0.60)) return;
@@ -193,18 +217,36 @@
     const progress = active ? elapsed / 1.25 :
       (seconds * (0.18 + phase * 0.24) + phase) % 1;
     const reverse = active ? burst.node === end.id : phase > 0.6;
-    const travel = reverse ? 1 - progress : progress;
-    const x = start.x + (end.x - start.x) * travel;
-    const y = start.y + (end.y - start.y) * travel;
+    const segments = route.slice(1).map((endPoint, index) => {
+      const startPoint = route[index];
+      return { start: startPoint, end: endPoint, length: Math.hypot(endPoint.x - startPoint.x, endPoint.y - startPoint.y) };
+    });
+    if (reverse) {
+      segments.reverse();
+      for (const segment of segments) [segment.start, segment.end] = [segment.end, segment.start];
+    }
+    const length = segments.reduce((sum, segment) => sum + segment.length, 0);
+    let remaining = length * progress;
+    let segment = segments[0];
+    for (const candidate of segments) {
+      segment = candidate;
+      if (remaining <= candidate.length) break;
+      remaining -= candidate.length;
+    }
+    const position = Math.min(1, remaining / segment.length);
+    const dx = segment.end.x - segment.start.x;
+    const dy = segment.end.y - segment.start.y;
+    const x = segment.start.x + dx * position;
+    const y = segment.start.y + dy * position;
     if (y < -14 || y > height + 14) return;
     const receiver = reverse ? start : end;
     const arrival = Math.max(0, 1 - Math.abs(progress - 0.92) / 0.08);
     receiver.activity = Math.max(receiver.activity, arrival * 0.65);
-    const tail = Math.min(1, Math.max(0, travel + (reverse ? 0.045 : -0.045)));
+    const tail = Math.max(0, position - 12 / segment.length);
     ctx.save();
     ctx.globalAlpha = 0.20 + 0.8 * Math.sin(Math.PI * progress);
     ctx.beginPath();
-    ctx.moveTo(start.x + (end.x - start.x) * tail, start.y + (end.y - start.y) * tail);
+    ctx.moveTo(segment.start.x + dx * tail, segment.start.y + dy * tail);
     ctx.lineTo(x, y);
     ctx.strokeStyle = active ? '#8ee2ffab' : '#6dd1ff83';
     ctx.lineWidth = active ? 1.65 : 1.2;
@@ -242,9 +284,10 @@
       halo.addColorStop(1, '#4ea7ff00');
       glow(x, y, radius, halo);
       if (device) {
-        drawDevice(node, exposure);
+        drawDevice(node, exposure, seconds);
       } else {
-        glow(x, y, 2.4 + exposure * 0.8, '#83cdf4c7');
+        ctx.fillStyle = '#83bddcbb';
+        ctx.fillRect(x - 2, y - 2, 4, 4);
       }
     }
   }
