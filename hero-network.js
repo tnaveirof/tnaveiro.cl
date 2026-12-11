@@ -299,7 +299,8 @@
   }
 
   function sync() {
-    toggle.textContent = enabled ? 'Pausar animación' : 'Activar animación';
+    toggle.setAttribute('aria-label', enabled ? 'Pausar animación' : 'Activar animación');
+    toggle.setAttribute('data-playing', String(enabled));
     if (enabled && !document.hidden) {
       if (!frame) frame = requestAnimationFrame(tick);
       return;
